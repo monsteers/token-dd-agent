@@ -1,6 +1,6 @@
 """Long Tail DD Agent — FastAPI backend."""
 import os
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pipeline import gather, flags, _num
@@ -44,6 +44,15 @@ def memo(q: str):
     for fl in flags(g):
         lines.append(fl)
     return {"memo": "\n".join(lines)}
+
+@app.post("/api/screenshot")
+async def upload_screenshot(request: Request):
+    """Dev-only: receive README screenshot bytes."""
+    data = await request.body()
+    out = os.path.join(FRONT, "..", "docs", "screenshot.png")
+    with open(out, "wb") as f:
+        f.write(data)
+    return {"ok": True, "size": len(data)}
 
 @app.get("/")
 def index():
