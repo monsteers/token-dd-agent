@@ -144,8 +144,18 @@ async function pinMemo(tokenLine){
   tx.recentBlockhash = blockhash;
   try {
     const signed = await provider.signAndSendTransaction(tx);
-    alert('Pinned on-chain! Signature: ' + signed.signature.slice(0,20) + '…\nView it on Solscan: https://solscan.io/tx/' + signed.signature);
-    return signed.signature;
+    const sig = signed.signature;
+    const out2 = document.getElementById('out');
+    const div = document.createElement('div');
+    div.className = 'card';
+    div.style.borderColor = '#14f195';
+    div.innerHTML = `<h3 style="margin-top:0">📌 Pinned on Solana!</h3>
+      <p style="color:var(--mut);font-size:14px">Your DD summary is now a permanent on-chain record.</p>
+      <p style="word-break:break-all;font-size:13px">Signature: <code>${sig}</code></p>
+      <p><a href="https://solscan.io/tx/${sig}" target="_blank" style="background:var(--acc);color:#04140c;padding:10px 18px;border-radius:10px;font-weight:700;display:inline-block">View on Solscan ↗</a></p>`;
+    out2.appendChild(div);
+    div.scrollIntoView({behavior:'smooth'});
+    return sig;
   } catch(e){
     console.error('pin error', e);
     alert('Transaction failed: ' + (e.message||e) + '\nIf Phantom showed nothing, the RPC may be busy — try again.');
