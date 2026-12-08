@@ -43,6 +43,10 @@
     <input id="q" placeholder="Ticker (e.g. BONK) or Solana mint address…" />
     <button id="go" onclick="run()">Analyze</button>
   </div>
+  <div style="margin-top:12px;display:flex;gap:10px;align-items:center">
+    <button id="wallet" onclick="connectWallet()" style="background:var(--card);color:var(--txt)">Connect Phantom</button>
+    <span id="waddr" style="color:var(--mut);font-size:13px"></span>
+  </div>
   <div class="chips">Try:
     <button onclick="set('BONK')">BONK</button>
     <button onclick="set('JUP')">JUP</button>
@@ -93,10 +97,47 @@ function render(j){
     const up = j.sparkline_change >= 0;
     h += `<h3>7d price ${fmt(j.sparkline_change,'pct')}</h3><svg viewBox="0 0 ${W} ${H}" style="width:100%"><polyline points="${pts}" fill="none" stroke="${up?'#14f195':'#ff5c7a'}" stroke-width="2.5"/></svg>`;
   }
-  h += `<h3>Risk flags (data-driven)</h3><ul class="flags">${j.flags.map(f=>`<li>${f}</li>`).join('')}</ul></div>`;
+  h += `<h3>Risk flags (data-driven)</h3><ul class="flags">${j.flags.map(f=>`<li>${f}</li>`).join('')}</ul>
+    <div style="margin-top:16px"><button onclick="pinMemo('${(m.symbol||j.query).replace(/'/g,'')} ${m.address||''}')">📌 Pin this DD on Solana (Memo tx)</button>
+    <span style="color:var(--mut);font-size:12px"> — sign a SPL-Memo transaction with your wallet; verifiable on Solscan.</span></div></div>`;
   out.innerHTML = h;
 }
 q.addEventListener('keydown', e => e.key === 'Enter' && run());
+
+// ---------- Solana: Phantom wallet + on-chain memo pinning ----------
+const SOL_RPC = 'https://api.mainnet-beta.solana.com';
+let provider = null;
+const getProvider = () => window.phantom?.solana || window.solana;
+async function connectWallet(){
+  const p = getProvider();
+  if (!p){ alert('Phantom not detected — install the extension.'); return; }
+  try {
+    const resp = await p.connect();
+    provider = p;
+    document.getElementById('waddr').textContent = resp.publicKey.toString().slice(0,6)+'…'+resp.publicKey.toString().slice(-4);
+    document.getElementById('wallet').textContent = 'Wallet connected ✓';
+  } catch(e){ /* user rejected */ }
+}
+async function pinMemo(tokenLine){
+  if (!provider){ await connectWallet(); if (!provider) return; }
+  if (!tokenLine){ alert('Analyze a token first.'); return; }
+  const { Transaction, PublicKey, SystemProgram, Connection, clusterApiUrl, TransactionSignature } = await import('https://esm.sh/@solana/web3.js@1.95.8');
+  const conn = new Connection(SOL_RPC);
+  const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash();
+  const MEMO_V2 = new PublicKey('MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr');
+  const tx = new Transaction().add({
+    programId: MEMO_V2,
+    keys: [{pubkey: provider.publicKey, isSigner: true, isWritable: true}],
+    data: new TextEncoder().encode(`DD-pin: ${tokenLine} | via Token DD Agent`),
+  });
+  tx.feePayer = provider.publicKey;
+  tx.recentBlockhash = blockhash;
+  try {
+    const signed = await provider.signAndSendTransaction(tx);
+    alert('Pinned on-chain! Signature: ' + signed.signature.slice(0,20) + '…\nView on Solscan.');
+    return signed.signature;
+  } catch(e){ alert('Transaction failed: ' + (e.message||e)); }
+}
 </script>
 </body>
 </html>
