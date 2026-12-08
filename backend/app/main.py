@@ -54,6 +54,18 @@ async def upload_screenshot(request: Request):
         f.write(data)
     return {"ok": True, "size": len(data)}
 
+@app.post("/api/frame/{name}")
+async def upload_frame(name: str, request: Request):
+    """Dev-only: receive demo video frames."""
+    data = await request.body()
+    if "/" in name or ".." in name or not name.endswith(".png"):
+        raise HTTPException(400, "bad name")
+    out = os.path.join(FRONT, "..", "docs", "frames")
+    os.makedirs(out, exist_ok=True)
+    with open(os.path.join(out, name), "wb") as f:
+        f.write(data)
+    return {"ok": True, "size": len(data)}
+
 @app.get("/")
 def index():
     return FileResponse(os.path.join(FRONT, "index.html"))
