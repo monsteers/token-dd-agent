@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Token DD Agent — Solana</title>
+<style>
+  :root{--bg:#0b0e14;--card:#131824;--acc:#14f195;--txt:#e6e9f0;--mut:#8b93a5;--red:#ff5c7a}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.5 system-ui,-apple-system,sans-serif}
+  .wrap{max-width:860px;margin:0 auto;padding:40px 20px}
+  h1{font-size:28px;margin:0 0 4px}h1 span{color:var(--acc)}
+  .sub{color:var(--mut);margin-bottom:28px}
+  .search{display:flex;gap:10px}
+  input{flex:1;background:var(--card);border:1px solid #242c3d;border-radius:12px;padding:14px 16px;color:var(--txt);font-size:16px;outline:none}
+  input:focus{border-color:var(--acc)}
+  button{background:var(--acc);color:#04140c;border:0;border-radius:12px;padding:14px 24px;font-weight:700;cursor:pointer;font-size:16px}
+  button:disabled{opacity:.5}
+  .chips{margin-top:12px;color:var(--mut);font-size:14px}
+  .chips button{background:var(--card);color:var(--acc);padding:6px 12px;font-size:13px;margin-right:8px;border-radius:8px}
+  #out{margin-top:32px}
+  .card{background:var(--card);border:1px solid #242c3d;border-radius:16px;padding:20px 24px;margin-bottom:16px}
+  .head{display:flex;align-items:center;gap:14px;margin-bottom:8px}
+  .head img{width:42px;height:42px;border-radius:50%}
+  .head h2{margin:0;font-size:20px}
+  .head .sym{color:var(--mut)}
+  h3{font-size:14px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin:18px 0 8px}
+  ul{list-style:none;margin:0;padding:0}
+  li{display:flex;justify-content:space-between;gap:16px;padding:7px 0;border-bottom:1px solid #1c2334;font-size:15px}
+  li:last-child{border:0}
+  li .v{font-weight:600;text-align:right}
+  a{color:var(--acc);text-decoration:none}
+  .flags li{color:var(--mut);font-size:14px;display:block;border:0;padding:4px 0;text-align:left}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 24px}
+  .err{color:var(--red)}
+  .foot{color:var(--mut);font-size:12px;margin-top:24px}
+  @media(max-width:600px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Token <span>DD Agent</span> 🔍</h1>
+  <div class="sub">Due diligence on any Solana token — every number grounded in <a href="https://www.coingecko.com/en/api">Coingecko API</a> data.</div>
+  <div class="search">
+    <input id="q" placeholder="Ticker (e.g. BONK) or Solana mint address…" />
+    <button id="go" onclick="run()">Analyze</button>
+  </div>
+  <div class="chips">Try:
+    <button onclick="set('BONK')">BONK</button>
+    <button onclick="set('JUP')">JUP</button>
+    <button onclick="set('DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263')">mint address</button>
+  </div>
+  <div id="out"></div>
+  <div class="foot">Data by Coingecko API (coingecko.com). Built for the Long Tail hackathon.</div>
+</div>
+<script>
+const out = document.getElementById('out'), q = document.getElementById('q');
+const set = s => { q.value = s; run(); };
+const fmt = (v, f) => {
+  if (v == null) return '—';
+  if (f === 'usd') return '$' + (v >= 100 ? v.toLocaleString(undefined,{maximumFractionDigits:0}) : v.toPrecision(6));
+  if (f === 'pct') return (v > 0 ? '+' : '') + (+v).toFixed(2) + '%';
+  if (f === 'num') return (+v).toLocaleString(undefined,{maximumFractionDigits:0});
+  if (f === 'ratio') return (+v).toFixed(4);
+  return String(v);
+};
+async function run(){
+  const query = q.value.trim(); if (!query) return;
+  const go = document.getElementById('go'); go.disabled = true;
+  out.innerHTML = '<div class="card sub">⏳ Gathering grounded data…</div>';
+  try {
+    const r = await fetch('/api/dd?q=' + encodeURIComponent(query));
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.detail || 'error');
+    render(j);
+  } catch(e) { out.innerHTML = `<div class="card err">❌ ${e.message}</div>`; }
+  go.disabled = false;
+}
+function render(j){
+  const m = j.meta || {};
+  let h = `<div class="card"><div class="head">${m.image?`<img src="${m.image}">`:''}<div><h2>${m.name||''} <span class="sym">${m.symbol||''}</span></h2>
+    ${m.address?`<div style="font-size:12px"><a href="https://solscan.io/token/${m.address}" target="_blank">${m.address.slice(0,8)}…${m.address.slice(-6)}</a></div>`:''}</div></div>`;
+  for (const s of j.sections){
+    h += `<h3>${s.title}</h3><ul class="grid">`;
+    for (const it of s.items){
+      const v = fmt(it.value, it.fmt);
+      const link = it.source || s.source_url;
+      h += `<li><span class="k">${it.label}</span><span class="v">${v}${link&&v!=='—'?` <a href="${link}" target="_blank">↗</a>`:''}</span></li>`;
+    }
+    h += `</ul>`;
+  }
+  if (j.sparkline && j.sparkline.length) {
+    const mn = Math.min(...j.sparkline), mx = Math.max(...j.sparkline), W = 700, H = 80;
+    const pts = j.sparkline.map((p,i)=>`${i/(j.sparkline.length-1)*W},${H-(p-mn)/(mx-mn||1)*H}`).join(' ');
+    const up = j.sparkline_change >= 0;
+    h += `<h3>7d price ${fmt(j.sparkline_change,'pct')}</h3><svg viewBox="0 0 ${W} ${H}" style="width:100%"><polyline points="${pts}" fill="none" stroke="${up?'#14f195':'#ff5c7a'}" stroke-width="2.5"/></svg>`;
+  }
+  h += `<h3>Risk flags (data-driven)</h3><ul class="flags">${j.flags.map(f=>`<li>${f}</li>`).join('')}</ul></div>`;
+  out.innerHTML = h;
+}
+q.addEventListener('keydown', e => e.key === 'Enter' && run());
+</script>
+</body>
+</html>
