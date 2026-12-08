@@ -60,8 +60,8 @@ const out = document.getElementById('out'), q = document.getElementById('q');
 const set = s => { q.value = s; run(); };
 const fmt = (v, f) => {
   if (v == null) return '—';
-  if (f === 'usd') return '$' + (v >= 100 ? v.toLocaleString(undefined,{maximumFractionDigits:0}) : v.toPrecision(6));
-  if (f === 'pct') return (v > 0 ? '+' : '') + (+v).toFixed(2) + '%';
+  if (f === 'usd') { const n = +v; if (isNaN(n)) return String(v); return '$' + (n >= 100 ? n.toLocaleString(undefined,{maximumFractionDigits:0}) : n.toPrecision(6)); }
+  if (f === 'pct') { const n = +v; return isNaN(n) ? String(v) : (n > 0 ? '+' : '') + n.toFixed(2) + '%'; }
   if (f === 'num') return (+v).toLocaleString(undefined,{maximumFractionDigits:0});
   if (f === 'ratio') return (+v).toFixed(4);
   return String(v);
