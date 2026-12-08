@@ -73,7 +73,7 @@ async function run(){
   try {
     const r = await fetch('/api/dd?q=' + encodeURIComponent(query));
     const j = await r.json();
-    if (!r.ok) throw new Error(j.detail || 'error');
+    if (!r.ok) throw new Error(j.detail + ' — enter a ticker like BONK or a Solana mint address');
     render(j);
   } catch(e) { out.innerHTML = `<div class="card err">❌ ${e.message}</div>`; }
   go.disabled = false;
