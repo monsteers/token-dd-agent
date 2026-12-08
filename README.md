@@ -17,6 +17,9 @@ Paste a **ticker** (e.g. `BONK`) or a **Solana mint address** → the agent gath
 
 Every figure carries a link to the data it came from — the agent never invents numbers.
 
+**Live proof:** a real pinned DD, verified on-chain (SPL Memo, mainnet):
+[`55nZBTaUhbjhsUkGiP4YBW4WPdaEtzbEeSmGcHd1G1A9tZMV8zB2ueRGhnogF4QGSkGTES4guorVCRcjSSvJcbNP`](https://solscan.io/tx/55nZBTaUhbjhsUkGiP4YBW4WPdaEtzbEeSmGcHd1G1A9tZMV8zB2ueRGhnogF4QGSkGTES4guorVCRcjSSvJcbNP) — memo: `DD-pin: bonk DezXAZ8z… | via Token DD Agent`.
+
 ## How Coingecko API is used
 
 Coingecko API is the **core data engine** of the product — nothing is displayed without it:
