@@ -121,9 +121,19 @@ async function connectWallet(){
 async function pinMemo(tokenLine){
   if (!provider){ await connectWallet(); if (!provider) return; }
   if (!tokenLine){ alert('Analyze a token first.'); return; }
-  const { Transaction, PublicKey, SystemProgram, Connection, clusterApiUrl, TransactionSignature } = await import('https://esm.sh/@solana/web3.js@1.95.8');
-  const conn = new Connection(SOL_RPC);
-  const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash();
+  const { Transaction, PublicKey } = await import('https://esm.sh/@solana/web3.js@1.95.8');
+  // get blockhash with RPC fallbacks (mainnet-beta public RPC is heavily rate-limited)
+  const RPCS = ['https://api.mainnet-beta.solana.com','https://solana-rpc.publicnode.com','https://api.mainnet-beta.solana.com'];
+  let blockhash = null;
+  for (const rpc of RPCS){
+    try {
+      const r = await fetch(rpc, {method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({jsonrpc:'2.0', id:1, method:'getLatestBlockhash'})});
+      const j = await r.json();
+      if (j?.result?.value?.blockhash){ blockhash = j.result.value.blockhash; break; }
+    } catch(e){ console.warn('rpc fail', rpc, e); }
+  }
+  if (!blockhash){ alert('Could not reach a Solana RPC to get a blockhash. Try again in a minute.'); return; }
   const MEMO_V2 = new PublicKey('MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr');
   const tx = new Transaction().add({
     programId: MEMO_V2,
@@ -134,9 +144,12 @@ async function pinMemo(tokenLine){
   tx.recentBlockhash = blockhash;
   try {
     const signed = await provider.signAndSendTransaction(tx);
-    alert('Pinned on-chain! Signature: ' + signed.signature.slice(0,20) + '…\nView on Solscan.');
+    alert('Pinned on-chain! Signature: ' + signed.signature.slice(0,20) + '…\nView it on Solscan: https://solscan.io/tx/' + signed.signature);
     return signed.signature;
-  } catch(e){ alert('Transaction failed: ' + (e.message||e)); }
+  } catch(e){
+    console.error('pin error', e);
+    alert('Transaction failed: ' + (e.message||e) + '\nIf Phantom showed nothing, the RPC may be busy — try again.');
+  }
 }
 </script>
 </body>
